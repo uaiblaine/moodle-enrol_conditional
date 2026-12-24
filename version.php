@@ -25,11 +25,11 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'enrol_conditional';
-$plugin->version = 2026122400;
+$plugin->version = 2026122401;
 $plugin->requires = 2026100500;
 $plugin->supported = [503, 503];
 $plugin->release = '1.1.2+uai.2';
 $plugin->maturity = MATURITY_STABLE;
 $plugin->dependencies = [
-    'local_enrolconditions' => 2026122400,
+    'local_enrolconditions' => 2026122401,
 ];

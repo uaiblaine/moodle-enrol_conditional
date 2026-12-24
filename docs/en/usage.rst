@@ -44,7 +44,7 @@ Without conditions, anybody who can self enrol in the course may enrol, as in ``
 What users see
 --------------
 
-A user who meets the conditions enrols as with ``enrol_self``. A user who does not meet them sees *You cannot enrol yourself in this course because:* followed by the conditions not met, for example "You have completed the course Introduction" or "You must meet at least one of the following:".
+A user who meets the conditions enrols as with ``enrol_self``. A user who does not meet them sees *You cannot enrol yourself in this course because these conditions are not met or cannot be checked:* followed by the conditions not met, for example "You have completed the course Introduction" or "You must meet at least one of the following:".
 
 .. figure:: ../img/student-cannot-enrol.png
    :alt: A user who does not meet the conditions.

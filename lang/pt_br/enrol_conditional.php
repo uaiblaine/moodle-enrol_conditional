@@ -64,8 +64,8 @@ $string['conditions_help'] = 'O que um usuário precisa atender para se inscreve
 **Exemplo**: todas estas, com "Coorte" igual a "Estagiários 2027" e "Curso concluído" igual a "Segurança básica", esta marcada como não deve ser atendida: os estagiários de 2027 que ainda não fizeram o curso de segurança podem se inscrever.
 
 Sem condições, todos que podem se autoinscrever são aceitos. As condições são verificadas no momento da inscrição, do mesmo modo na página de inscrição, no aplicativo móvel e pelo próprio método. O link "Inscreva-me" e o ícone na lista de cursos continuam visíveis para quem não atende às condições, e a página de inscrição mostra quais condições faltam. Uma condição que não pode ser avaliada, por exemplo porque o seu tipo foi desinstalado, recusa toda nova inscrição até que um professor a corrija. As inscrições existentes podem ser verificadas de novo no login, periodicamente ou em segundo plano logo depois que algo de que as condições dependem muda ("Verificar as condições"); a que não passar é então suspensa, removida ou apenas registrada ("Quando as condições deixarem de ser atendidas"), e só as suspensões feitas por este método são reativadas.';
-$string['conditionsnotmet'] = 'Você não pode se inscrever neste curso porque:';
-$string['conditionsnotmetshort'] = 'Você não atende às condições para se inscrever neste curso.';
+$string['conditionsnotmet'] = 'Você não pode se inscrever neste curso porque estas condições não foram atendidas ou não podem ser verificadas:';
+$string['conditionsnotmetshort'] = 'Você não pode se inscrever neste curso: as condições não foram atendidas ou não podem ser verificadas.';
 $string['confirmbulkdeleteenrolment'] = 'Tem certeza de que deseja excluir estas inscrições de usuários?';
 $string['defaultrole'] = 'Atribuição de papel padrão';
 $string['defaultrole_desc'] = 'Selecione o papel que deve ser atribuído aos usuários na autoinscrição.';
