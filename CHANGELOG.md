@@ -16,7 +16,7 @@ All notable changes to the Conditional self enrolment plugin will be documented 
 - The documentation said that an enrolment a teacher reactivates is no longer touched; the next re-check suspends or removes it again.
 
 ### Changed
-- Requires `local_enrolconditions` 2026122401, which lists a group that must not be met by what it asks for.
+- Requires `local_enrolconditions` 2026122401, which lists a group that must not be met by what it asks for, and an *All of these* group inside an *Any of these* group as one alternative instead of as conditions of which one is enough.
 - Version 2026122401.
 - Release zips and GitHub downloads now carry `lang/pt_br`, with every other language in the
   repository: many sites install straight from GitHub. The package for the Moodle plugins

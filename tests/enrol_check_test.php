@@ -235,6 +235,48 @@ final class enrol_check_test extends \advanced_testcase {
         $this->assertSame($expected, $actual);
     }
 
+    /**
+     * A group whose conditions are all needed, as one alternative among others, is not explained as if one of its
+     * conditions were enough. Read as the plain text of the web services, whose indentation shows the groups.
+     */
+    public function test_the_explanation_is_true_of_a_group_inside_a_group(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/cohort/lib.php');
+        $intro = 'You cannot enrol yourself in this course because these conditions are not met or cannot be checked:';
+        $any = 'You must meet at least one of the following:';
+        $first = $this->getDataGenerator()->create_course(['fullname' => 'First steps']);
+        $second = $this->getDataGenerator()->create_course(['fullname' => 'Second steps']);
+        $cohort = $this->getDataGenerator()->create_cohort(['name' => 'Tutors']);
+        $both = ['op' => 'and', 'children' => [
+            ['type' => 'coursecompleted', 'config' => ['courseid' => (int) $first->id]],
+            ['type' => 'coursecompleted', 'config' => ['courseid' => (int) $second->id]],
+        ]];
+        $member = ['type' => 'cohort', 'config' => ['cohortid' => (int) $cohort->id]];
+        $firstdone = 'You have completed the course First steps';
+        $seconddone = 'You have completed the course Second steps';
+        $tutor = 'You are a member of the cohort Tutors';
+        $this->setUser($this->refused);
+
+        $instance = $this->create_instance(json_encode(['op' => 'or', 'children' => [$both, $member]]));
+        $this->assertSame(
+            [$intro, $any, 'All of the following:', $firstdone, $seconddone, $tutor],
+            $this->explanation($instance)
+        );
+        $result = $this->plugin->evaluate_conditions($instance, (int) $this->refused->id);
+        $this->assertSame(
+            "$intro\n- $any\n  - All of the following:\n    - $firstdone\n    - $seconddone\n  - $tutor",
+            (new \local_enrolconditions\output\failures($result, $intro))->to_text()
+        );
+
+        // The group alone: both are needed, so no sentence says that one is enough.
+        $only = $this->create_instance(json_encode(['op' => 'or', 'children' => [$both]]));
+        $this->assertSame([$intro, $firstdone, $seconddone], $this->explanation($only));
+
+        // Control: a member of the cohort meets the tree.
+        cohort_add_member($cohort->id, $this->refused->id);
+        $this->assertSame([], $this->explanation($instance));
+    }
+
     public function test_the_explanation_says_not_met_in_portuguese_too(): void {
         $string = [];
         include(__DIR__ . '/../lang/pt_br/enrol_conditional.php');
