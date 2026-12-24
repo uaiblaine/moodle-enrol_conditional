@@ -21,7 +21,8 @@ Sweep both database families (`--db pgsql`, `--db mariadb`). `mdl mutate` lives 
 - A to P group the gates by promise: A the checks of `enrol_conditional()` itself, B capacity under the lock,
   C the enrolment key, D listings never evaluate conditions, E the cheap checks, F and G the web services, H tree
   validation where it is stored, R restore, S bulk operations, K check modes, N the editor, L capability hooks,
-  M and P the key form and the enrol button.
+  M and P the key form and the enrol button, T the audit of 2026-12 (welcome message, borrowed sessions, replicas,
+  unreadable trees).
 - `F4` cannot be seen through `call_external_function()`, which cleans the answer to the declared structure, so extra
   keys never reach a client whatever `execute()` returns. Its test calls `execute()` directly.
 

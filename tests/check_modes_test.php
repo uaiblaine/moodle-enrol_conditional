@@ -18,6 +18,7 @@ namespace enrol_conditional;
 
 use enrol_conditional_plugin;
 use local_enrolconditions\condition\manager;
+use local_enrolconditions\enforceable;
 use local_enrolconditions\local\enforcer;
 
 defined('MOODLE_INTERNAL') || die();
@@ -279,6 +280,26 @@ final class check_modes_test extends \advanced_testcase {
         ob_start();
         $this->runAdhocTasks(\local_enrolconditions\task\recheck_user::class);
         ob_end_clean();
+    }
+
+    public function test_has_enrolment_in_mode_reads_the_users_own_enrolments(): void {
+        $withevents = $this->create_instance(['checkmodeevents']);
+        $without = $this->create_instance(['checkmodelogin']);
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        $this->plugin->enrol_user($withevents, $user->id);
+        $this->plugin->enrol_user($without, $other->id);
+        $has = fn(\stdClass $user, int $mode): bool => (new enforcer())->has_enrolment_in_mode((int) $user->id, $mode);
+
+        $this->assertTrue($has($user, enforceable::CHECK_EVENTS));
+        $this->assertFalse($has($user, enforceable::CHECK_LOGIN));
+        $this->assertFalse($has($other, enforceable::CHECK_EVENTS));
+        $this->assertTrue($has($other, enforceable::CHECK_LOGIN));
+        $this->assertFalse($has($this->getDataGenerator()->create_user(), enforceable::CHECK_EVENTS));
+
+        // A disabled instance re-checks nobody.
+        $this->plugin->update_status($withevents, ENROL_INSTANCE_DISABLED);
+        $this->assertFalse($has($user, enforceable::CHECK_EVENTS));
     }
 
     public function test_periodic_task(): void {

@@ -44,6 +44,7 @@ final class cohort_restriction {
      * @param string|null $json Tree as the instance stores it.
      * @param int $cohortid Cohort the instance was restricted to.
      * @return string JSON of the tree with the restriction.
+     * @throws \JsonException When the tree cannot be written: an empty value would open the instance to everybody.
      */
     public static function add_to_tree(?string $json, int $cohortid): string {
         $cohort = ['type' => 'cohort', 'negate' => false, 'config' => ['cohortid' => max(0, $cohortid)]];
@@ -59,6 +60,6 @@ final class cohort_restriction {
         } else {
             $root = ['op' => tree::OP_AND, 'negate' => false, 'children' => [$root, $cohort]];
         }
-        return json_encode($root, tree::JSON_FLAGS);
+        return json_encode($root, tree::JSON_FLAGS | JSON_THROW_ON_ERROR);
     }
 }

@@ -76,3 +76,24 @@ Feature: Conditional self enrolment - Self enrolment depends on the conditions
     And I am on the "C1" "Course" page logged in as "student2"
     And I press "Enrol me"
     And I should see "You are enrolled in the course."
+
+  @javascript
+  Scenario: Conditions that cannot be read stay as they are until a teacher replaces them
+    Given the course "C1" has a conditional self enrolment method with conditions:
+      """
+      {"op": "and", "children": [
+        {"type": "cohort", "config": {"cohortidnumber": "CHA"}}
+      ]}
+      """
+    And the conditional enrolment method of the course "C1" has unreadable conditions
+    When I am on the "C1" "enrolment methods" page logged in as "admin"
+    And I click on "Edit" "link" in the "Conditional self enrolment" "table_row"
+    Then I should see "The saved conditions cannot be read"
+    And I should not see "All of these"
+    And I set the field "Custom instance name" to "Renamed method"
+    And I press "Save changes"
+    And I click on "Edit" "link" in the "Renamed method" "table_row"
+    And I should see "The saved conditions cannot be read"
+    And I click on "Replace the conditions" "button"
+    And I should not see "The saved conditions cannot be read"
+    And I should see "No conditions."

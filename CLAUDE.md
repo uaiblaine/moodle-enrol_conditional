@@ -137,6 +137,14 @@ docs/                   upstream's documentation (en, pt_BR), export-ignored
 - **`enrolment_key::is_required()` is the one definition of "needs a key"**, for the form, the icon and the app info.
 - **"Already enrolled" and the free places are read again right before the write** (under the capacity lock when
   there is a limit). Reason: a second request must not restart the period or overfill the instance.
+- **The welcome message waits for the capacity lock** (`enrol_holding_welcome_message()`), only for the user and instance
+  being written: the hook callback serves every caller of `enrol_user()`, and the others send at once. Reason: a mail
+  delivery under a lock everybody waits for turned a rush into refusals.
+- **A stored tree that cannot be read is accepted unchanged by the form** (`is_stored_tree()` compares it as the form
+  posts it back) and kept by `update_instance()`. Reason: it refuses every enrolment until a teacher replaces it, and an
+  unrelated change must neither be blocked nor erase it.
+- **A session logged in as from a course is refused in `enrol_conditional()`**, not in `can_self_enrol()`, whose body is
+  mirrored elsewhere (below).
 - **An old backup's `customint5` becomes a cohort condition on restore** (`cohort_restriction`); from another site it
   matches nobody.
 - **The bodies of `can_self_enrol`, `is_self_enrol_available`, `get_self_enrol_status`, `get_instance_status` and the

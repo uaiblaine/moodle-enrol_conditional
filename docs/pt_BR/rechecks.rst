@@ -49,6 +49,8 @@ Remove the enrolment
 Quais suspensões são reativadas
 -------------------------------
 
-O plugin só reativa uma inscrição que **ele mesmo** suspendeu e que **ninguém alterou depois**. As reavaliações são feitas pelo ``local_enrolconditions``, que guarda um registro de cada suspensão (tabela ``local_enrolconditions_state``). Se um professor, um administrador ou outro plugin suspender, reativar ou editar a inscrição, o registro é encerrado e o plugin não mexe mais nela. Uma suspensão manual nunca é desfeita pelas condições.
+O plugin só reativa uma inscrição que **ele mesmo** suspendeu e que **ninguém alterou depois**. As reavaliações são feitas pelo ``local_enrolconditions``, que guarda um registro de cada suspensão (tabela ``local_enrolconditions_state``). Se um professor, um administrador ou outro plugin suspender ou editar a inscrição, o registro é encerrado e o plugin nunca a reativa. Uma suspensão manual nunca é desfeita pelas condições.
+
+Reativar a inscrição manualmente não é uma exceção às condições: o registro também é encerrado, mas a inscrição volta a ficar ativa e a próxima avaliação em que as condições não forem cumpridas a suspende ou remove, como faz com qualquer outra. Para uma exceção, adicione uma condição que o usuário cumpra, ou inscreva-o também por outro método, como a inscrição manual.
 
 Resultados desconhecidos (condição que não pode ser avaliada) nunca suspendem, removem nem reativam.

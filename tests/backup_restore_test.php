@@ -481,6 +481,31 @@ final class backup_restore_test extends \advanced_testcase {
         $this->assertFalse(is_enrolled(\context_course::instance($restored->courseid), $member));
     }
 
+    public function test_a_number_json_cannot_write_does_not_open_the_restored_course(): void {
+        global $DB;
+        [$course, $instance] = $this->create_course();
+        // PHP reads 1e999 as infinity and cannot write it: the tree used to come back as "no conditions".
+        $tree = '{"op":"and","children":[{"type":"cohort","config":{"cohortid":1,"x":1e999}}]}';
+        $DB->set_field('enrol', 'customtext2', $tree, ['id' => $instance->id]);
+        $DB->set_field('enrol', 'customint6', 1, ['id' => $instance->id]);
+
+        $newcourseid = $this->backup_and_restore((int) $course->id, true);
+        $restored = $DB->get_record('enrol', ['courseid' => $newcourseid, 'enrol' => 'conditional'], '*', MUST_EXIST);
+
+        $this->assertSame($tree, $restored->customtext2);
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $this->resetDebugging();
+        try {
+            $this->plugin->enrol_conditional($restored, (object) []);
+            $this->fail('Nobody may enrol while the conditions cannot be read.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('conditionsnotmetshort', $e->errorcode);
+        }
+        $this->assertDebuggingCalled();
+        $this->assertFalse(is_enrolled(\context_course::instance($newcourseid), $user));
+    }
+
     public function test_old_backup_with_an_invalid_tree_keeps_the_cohort_restriction(): void {
         global $CFG;
         require_once($CFG->dirroot . '/cohort/lib.php');
@@ -555,6 +580,7 @@ final class backup_restore_test extends \advanced_testcase {
         return [
             'no tree' => [null, $alone],
             'empty string' => ['', $alone],
+            'a number JSON cannot write' => ['{"op":"and","children":[{"type":"fake","config":{"x":1e999}}]}', $alone],
             'empty root' => ['{"op":"and","children":[]}', $alone],
             'and root' => [
                 '{"op":"and","negate":false,"children":[' . $other . ']}',

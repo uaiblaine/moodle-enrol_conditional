@@ -22,7 +22,7 @@ Requirements
 ------------
 
 - Moodle 5.3 LTS or later (`$plugin->requires` 2026100200; tested on Moodle 5.3).
-- [`local_enrolconditions`](https://github.com/uaiblaine/moodle-local_enrolconditions) 1.2.0+uai.2 (2026112301) or later, which provides the condition engine and the `enrolcond` subplugins. Moodle does not allow subplugins in enrolment plugins, which is why the engine is a separate plugin. Its documentation: <https://moodle-by-kelsoncm.github.io/moodle-local_enrolconditions/>.
+- [`local_enrolconditions`](https://github.com/uaiblaine/moodle-local_enrolconditions) version 2026122400 or later, which provides the condition engine and the `enrolcond` subplugins. Moodle does not allow subplugins in enrolment plugins, which is why the engine is a separate plugin. Its documentation: <https://moodle-by-kelsoncm.github.io/moodle-local_enrolconditions/>.
 
 
 Installation
@@ -79,7 +79,7 @@ Scheduled tasks and caches
 - `\enrol_conditional\task\send_expiry_notifications`: every 10 minutes, sends the expiry notices (message provider `expiry_notification`).
 - The periodic condition check runs in the engine's task, `\local_enrolconditions\task\check_conditions`.
 - This plugin defines no cache.
-- Lock: when an instance has "Max enrolled users", the enrolment counts the places under a lock per instance taken through `\core\lock\lock_config`, so a cluster needs a lock factory shared by every node (core's default database factory is). A lock that is not granted refuses the enrolment.
+- Lock: when an instance has "Max enrolled users", the enrolment counts the places under a lock per instance taken through `\core\lock\lock_config`, so a cluster needs a lock factory shared by every node (core's default database factory is). A lock that is not granted refuses the enrolment. The welcome message is sent after that lock is released, so a slow mail server does not hold up the others.
 - With the "events" check mode, the engine queues the adhoc task `\local_enrolconditions\task\recheck_user` and the enrolment changes when it runs, not in the request that fired the event.
 
 
@@ -101,8 +101,9 @@ Troubleshooting
 ---------------
 
 - *The method does not appear when adding an enrolment method*: it is disabled in *Manage enrol plugins*, or `local_enrolconditions` is not installed.
-- *Users who meet the conditions cannot enrol*: a condition may be *unknown* (for example its type was uninstalled), which blocks new enrolments; check the condition editor.
+- *Users who meet the conditions cannot enrol*: a condition may be *unknown* (for example its type was uninstalled), which blocks new enrolments; check the condition editor. When the saved conditions cannot be read at all (a damaged backup), the editor says so and keeps them until you press *Replace the conditions*.
 - *Suspended users are not reactivated*: only suspensions recorded by the engine are reactivated; a suspension made by a person is left alone.
+- *A participant reactivated by hand is suspended again*: a manual reactivation is not an exception to the conditions. Add a condition that the user meets, or also enrol the user with another method.
 
 
 Credits

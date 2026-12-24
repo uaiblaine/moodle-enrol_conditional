@@ -33,6 +33,7 @@ require_once($CFG->dirroot . '/enrol/conditional/lib.php');
 require_once($CFG->dirroot . '/group/lib.php');
 require_once(__DIR__ . '/fixtures/probe_plugin.php');
 require_once(__DIR__ . '/fixtures/recording_lock_factory.php');
+require_once($CFG->dirroot . '/local/enrolconditions/tests/fixtures/recording_database.php');
 
 /**
  * Same user in two requests, a group deleted under the enrolment, and the capacity lock around the write.
@@ -176,6 +177,104 @@ final class enrol_race_test extends \advanced_testcase {
 
         // The refusal is decided under the lock, which is released, and nothing was written.
         $this->assertSame(['acquire capacity_' . $instance->id, 'release'], probe_plugin::$log);
+    }
+
+    public function test_the_welcome_message_does_not_hold_the_capacity_lock(): void {
+        global $CFG;
+        $this->preventResetByRollback();
+        $instance = $this->create_instance(['customint3' => 3, 'customint4' => ENROL_SEND_EMAIL_FROM_NOREPLY]);
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        $CFG->lock_factory = '\\enrol_conditional\\recording_lock_factory';
+        $sink = $this->redirectMessages();
+        $recipients = fn(): array => array_map(fn($message) => (int) $message->useridto, $sink->get_messages());
+        $atrelease = null;
+        probe_plugin::$onrelease = function () use (&$atrelease, $recipients): void {
+            $atrelease = $recipients();
+        };
+        // Another enrolment written meanwhile, by an observer say, does not wait for this one: its message goes out.
+        probe_plugin::$afterwrite = function () use ($instance, $other): void {
+            probe_plugin::$afterwrite = null;
+            (new \enrol_conditional_plugin())->enrol_user($instance, $other->id);
+        };
+
+        $this->setUser($user);
+        $this->plugin->enrol_conditional($instance, (object) []);
+
+        $this->assertSame([(int) $other->id], $atrelease);
+        $this->assertSame([(int) $other->id, (int) $user->id], $recipients());
+
+        // Control: an enrolment that is not counted under the lock sends its message at once.
+        $third = $this->getDataGenerator()->create_user();
+        $this->plugin->enrol_user($instance, $third->id);
+        $this->assertSame((int) $third->id, $recipients()[2]);
+        $sink->close();
+    }
+
+    public function test_an_enrolment_that_fails_sends_no_welcome_message(): void {
+        global $DB;
+        $this->preventResetByRollback();
+        $instance = $this->create_instance(['customint3' => 3, 'customint4' => ENROL_SEND_EMAIL_FROM_NOREPLY]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $sink = $this->redirectMessages();
+        // Another plugin fails after core wrote the row and asked for the message.
+        probe_plugin::$afterwrite = function (): void {
+            throw new \moodle_exception('error');
+        };
+        try {
+            $this->plugin->enrol_conditional($instance, (object) []);
+            $this->fail('The failure must reach the caller.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error', $e->errorcode);
+        }
+        $this->assertSame(0, $sink->count());
+
+        // Control: nothing is left behind, so the same user enrolled again in this process gets the message at once.
+        probe_plugin::$afterwrite = null;
+        $DB->delete_records('user_enrolments', ['enrolid' => $instance->id, 'userid' => $user->id]);
+        $this->plugin->enrol_user($instance, $user->id);
+        $this->assertSame(1, $sink->count());
+        $sink->close();
+    }
+
+    public function test_a_welcome_message_that_fails_does_not_undo_the_enrolment(): void {
+        global $DB;
+        $this->preventResetByRollback();
+        // Core refuses a sender it does not know.
+        $instance = $this->create_instance(['customint3' => 3, 'customint4' => 99]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+
+        $this->plugin->enrol_conditional($instance, (object) []);
+
+        $this->assertDebuggingCalled();
+        $this->assertTrue($DB->record_exists('user_enrolments', ['enrolid' => $instance->id, 'userid' => $user->id]));
+        $messages = array_map(fn($n) => $n->get_message(), \core\notification::fetch());
+        $this->assertContains(get_string('youenrolledincourse', 'enrol'), $messages);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('limits')]
+    public function test_the_reads_under_the_lock_come_from_the_primary_database(int $limit): void {
+        global $CFG, $DB;
+        $instance = $this->create_instance(['customint3' => $limit]);
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $CFG->lock_factory = '\\enrol_conditional\\recording_lock_factory';
+        $granted = null;
+        probe_plugin::$afteracquire = function () use (&$granted): void {
+            global $DB;
+            $granted = count($DB->log);
+        };
+
+        $log = \local_enrolconditions\recording_database::record(
+            fn() => $this->plugin->enrol_conditional($instance, (object) [])
+        );
+
+        // The first call once the lock was granted, before the read that decides.
+        $this->assertSame(['mark user_enrolments', 'record_exists'], array_slice($log, $granted, 2));
+        // Control: the user was enrolled by that request.
+        $this->assertTrue($DB->record_exists('user_enrolments', ['enrolid' => $instance->id, 'userid' => $user->id]));
     }
 
     public function test_without_a_limit_the_user_is_enrolled_under_a_lock_of_their_own(): void {
