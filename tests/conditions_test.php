@@ -144,6 +144,80 @@ final class conditions_test extends \advanced_testcase {
         $tree = json_decode($DB->get_field('enrol', 'customtext2', ['id' => $id]), true);
         $this->assertSame(['userids' => []], $tree['children'][0]['config']);
     }
+
+    /**
+     * Stored values that cannot be read as a tree, as a restore keeps them, and what the form posts back.
+     *
+     * @return array
+     */
+    public static function unreadable_provider(): array {
+        return [
+            'unknown operator' => ['{"op":"xor","children":[]}', '{"op":"xor","children":[]}'],
+            'markup and line ends' => ["{\"op\":\"<b>\",\n\"children\":[]}", "{\"op\":\"\",\r\n\"children\":[]}"],
+        ];
+    }
+
+    /**
+     * An instance whose tree cannot be read is renamed without touching the tree.
+     *
+     * @param string $stored
+     * @param string $posted
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unreadable_provider')]
+    public function test_an_unreadable_tree_survives_a_change_of_another_field(string $stored, string $posted): void {
+        global $DB;
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $id = $this->plugin->add_instance($course, []);
+        $DB->set_field('enrol', 'customtext2', $stored, ['id' => $id]);
+        $instance = $DB->get_record('enrol', ['id' => $id], '*', MUST_EXIST);
+        $context = \context_course::instance($course->id);
+        $errors = function (string $json) use ($instance, $context): array {
+            $data = ['customtext2' => $json, 'expirynotify' => 0, 'password' => ''] + (array) $instance;
+            return $this->plugin->edit_instance_validation($data, [], $instance, $context);
+        };
+
+        // The tree as it came back is no reason to refuse the form.
+        $this->assertArrayNotHasKey('customtext2_editor', $errors($posted));
+        $data = clone $instance;
+        $data->customtext2 = $posted;
+        $data->name = 'Renamed';
+        $this->plugin->update_instance($instance, $data);
+        $this->assertSame('Renamed', $DB->get_field('enrol', 'name', ['id' => $id]));
+        $this->assertSame($stored, $DB->get_field('enrol', 'customtext2', ['id' => $id]));
+
+        // Controls: another tree that cannot be read is refused, and one that replaces it on purpose is stored.
+        $this->assertArrayHasKey('customtext2_editor', $errors('{"op":"nor","children":[]}'));
+        $this->assertArrayNotHasKey('customtext2_editor', $errors(self::tree([4])));
+        $data->customtext2 = self::tree([4]);
+        $this->plugin->update_instance($instance, $data);
+        $this->assertStringContainsString('fake', $DB->get_field('enrol', 'customtext2', ['id' => $id]));
+    }
+
+    public function test_an_empty_group_is_refused_unless_it_is_stored(): void {
+        global $DB;
+        $course = $this->getDataGenerator()->create_course();
+        $fake = '{"type":"fake","negate":false,"config":{"userids":[%d]}}';
+        $tree = fn(int $userid): string => '{"op":"or","negate":false,"children":[' . sprintf($fake, $userid)
+            . ',{"op":"and","negate":false,"children":[]}]}';
+        try {
+            $this->plugin->add_instance($course, ['customtext2' => $tree(3)]);
+            $this->fail('An empty group must be refused.');
+        } catch (\local_enrolconditions\invalid_tree_exception $e) {
+            $this->assertStringContainsString(get_string('treeemptygroup', 'local_enrolconditions'), $e->getMessage());
+        }
+
+        // One stored before the rule admits only who meets the condition beside it, and does not block the form.
+        $id = $this->plugin->add_instance($course, ['customtext2' => self::tree([3])]);
+        $DB->set_field('enrol', 'customtext2', $tree(3), ['id' => $id]);
+        $instance = $DB->get_record('enrol', ['id' => $id], '*', MUST_EXIST);
+        $this->assertFalse($this->plugin->evaluate_conditions($instance, 4)->is_met());
+        $this->assertTrue($this->plugin->evaluate_conditions($instance, 3)->is_met());
+        $this->assertNull($this->plugin->validate_conditions($tree(3), $instance));
+        // Control: once the tree changes, the group has to go.
+        $this->assertNotNull($this->plugin->validate_conditions($tree(5), $instance));
+    }
+
     public function test_update_instance_keeps_tree_when_not_sent(): void {
         global $DB;
         $course = $this->getDataGenerator()->create_course();

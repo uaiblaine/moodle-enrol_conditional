@@ -49,6 +49,8 @@ Remove the enrolment
 Which suspensions are reactivated
 ---------------------------------
 
-The plugin only reactivates an enrolment that **it** suspended and that **nobody changed since**. The re-checks are done by ``local_enrolconditions``, which keeps a record of each suspension (table ``local_enrolconditions_state``). If a teacher, an administrator or another plugin suspends, reactivates or edits the enrolment, the record is closed and the plugin no longer touches that enrolment. A manual suspension is never undone by the conditions.
+The plugin only reactivates an enrolment that **it** suspended and that **nobody changed since**. The re-checks are done by ``local_enrolconditions``, which keeps a record of each suspension (table ``local_enrolconditions_state``). If a teacher, an administrator or another plugin suspends or edits the enrolment, the record is closed and the plugin never reactivates that enrolment. A manual suspension is never undone by the conditions.
+
+Reactivating the enrolment by hand is not an exception to the conditions: the record is closed as well, but the enrolment is active again and the next check that finds the conditions not met suspends or removes it, as it does with any other. For an exception, add a condition that the user meets, or also enrol the user with another method, such as manual enrolment.
 
 Unknown results (a condition that cannot be checked) never suspend, remove or reactivate.

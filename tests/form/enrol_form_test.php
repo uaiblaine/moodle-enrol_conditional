@@ -125,6 +125,32 @@ final class enrol_form_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('user_enrolments', ['enrolid' => $instance->id, 'userid' => $user->id]));
     }
 
+    public function test_a_session_borrowed_in_the_course_does_not_enrol(): void {
+        global $DB;
+        $instance = $this->create_instance(['password' => 'rightkey']);
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $enrolled = fn(): bool => $DB->record_exists('user_enrolments', ['enrolid' => $instance->id, 'userid' => $student->id]);
+        $this->setAdminUser();
+        \core\session\manager::loginas($student->id, \context_course::instance($this->course->id));
+
+        $form = $this->open((int) $instance->id, 'rightkey');
+        $this->assertTrue($form->is_validated());
+        try {
+            $form->process_dynamic_submission();
+            $this->fail('A borrowed session must not enrol the account.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('loginasnoenrol', $e->errorcode);
+        }
+        $this->assertFalse($enrolled());
+
+        // Control: the same submission in the student's own session.
+        $this->setUser($student);
+        $form = $this->open((int) $instance->id, 'rightkey');
+        $this->assertTrue($form->is_validated());
+        $form->process_dynamic_submission();
+        $this->assertTrue($enrolled());
+    }
+
     public function test_instance_of_another_method_does_not_open(): void {
         global $DB;
         $manual = $DB->get_record('enrol', ['courseid' => $this->course->id, 'enrol' => 'manual'], '*', MUST_EXIST);

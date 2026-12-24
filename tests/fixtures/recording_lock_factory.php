@@ -26,7 +26,7 @@ namespace enrol_conditional;
 
 /**
  * A lock factory that grants every lock and logs "acquire <resource>" and "release" into {@see probe_plugin::$log}
- * and runs {@see probe_plugin::$afteracquire} once a lock is granted.
+ * and runs {@see probe_plugin::$afteracquire} once a lock is granted and {@see probe_plugin::$onrelease} when it is released.
  *
  * @package    enrol_conditional
  * @copyright  2026 Anderson Blaine
@@ -92,6 +92,9 @@ class recording_lock_factory implements \core\lock\lock_factory {
      */
     public function release_lock(\core\lock\lock $lock) {
         probe_plugin::$log[] = 'release';
+        if (probe_plugin::$onrelease !== null) {
+            (probe_plugin::$onrelease)();
+        }
         return true;
     }
 }

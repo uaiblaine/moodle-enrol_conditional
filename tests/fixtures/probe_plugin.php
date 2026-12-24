@@ -43,6 +43,12 @@ class probe_plugin extends \enrol_conditional_plugin {
     /** @var \Closure|null Called right after a lock was granted, standing in for what another request wrote while this one waited. */
     public static ?\Closure $afteracquire = null;
 
+    /** @var \Closure|null Called when a lock is released. */
+    public static ?\Closure $onrelease = null;
+
+    /** @var \Closure|null Called right after the enrolment is written. */
+    public static ?\Closure $afterwrite = null;
+
     /** @var bool Whether the instance status ignores an existing enrolment, as a read taken before it existed would. */
     public static bool $stale = false;
 
@@ -55,6 +61,8 @@ class probe_plugin extends \enrol_conditional_plugin {
         self::$log = [];
         self::$beforewrite = null;
         self::$afteracquire = null;
+        self::$onrelease = null;
+        self::$afterwrite = null;
         self::$stale = false;
     }
 
@@ -86,5 +94,8 @@ class probe_plugin extends \enrol_conditional_plugin {
             (self::$beforewrite)();
         }
         parent::enrol_user($instance, $userid, $roleid, $timestart, $timeend, $status, $recovergrades);
+        if (self::$afterwrite !== null) {
+            (self::$afterwrite)();
+        }
     }
 }

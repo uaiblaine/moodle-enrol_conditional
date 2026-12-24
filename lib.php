@@ -57,6 +57,12 @@ class enrol_conditional_plugin extends enrol_plugin implements
     /** @var string Restore mapping that marks the user enrolments created by the restore in progress. */
     public const RESTORE_CREATED_ENROLMENT = 'enrol_conditional_created_ue';
 
+    /**
+     * @var array|null While enrol_holding_welcome_message() writes an enrolment: ['enrolid' => int, 'userid' => int,
+     *     'instance' => ?stdClass, set once the welcome message of that enrolment is due]; null at any other time.
+     */
+    protected static ?array $heldwelcome = null;
+
     /** @var stdClass|null Last enroller found by get_enroller(). */
     protected $lasternoller = null;
     /** @var int Instance id of the last enroller found by get_enroller(). */
@@ -234,7 +240,8 @@ class enrol_conditional_plugin extends enrol_plugin implements
      * Enrols the current user in the course through this instance.
      *
      * Every door (the enrol page, the key form, the web service) calls this method, which checks itself
-     * what decides the enrolment, whatever the caller checked before: a guest is refused, the instance must be
+     * what decides the enrolment, whatever the caller checked before: a guest is refused, and so is a session
+     * logged in as somebody else from a course (core refuses it only on its enrol page), the instance must be
      * open to new enrolments, the user must hold enrol/conditional:enrolself, the conditions are evaluated now,
      * the enrolment key must match and, when the instance has a limit, the places are counted under a lock, so
      * that two web nodes cannot both fill the last place.
@@ -249,6 +256,11 @@ class enrol_conditional_plugin extends enrol_plugin implements
 
         if (!isloggedin() || isguestuser()) {
             throw new moodle_exception('noguestaccess', 'enrol');
+        }
+        if (\core\session\manager::is_loggedinas() && $USER->loginascontext->contextlevel == CONTEXT_COURSE) {
+            // The rule of enrol/index.php: whoever borrowed the account in a course does not enrol it.
+            $courseurl = new moodle_url('/course/view.php', ['id' => $USER->loginascontext->instanceid]);
+            throw new moodle_exception('loginasnoenrol', '', $courseurl->out(false));
         }
         // The places are counted below, under the lock; counting them here as well would decide on a count
         // another node may change before the write.
@@ -278,7 +290,11 @@ class enrol_conditional_plugin extends enrol_plugin implements
         $timeend = $instance->enrolperiod ? $timestart + $instance->enrolperiod : 0;
 
         if ((int) $instance->customint3 > 0) {
-            $written = $this->enrol_within_capacity($instance, (int) $USER->id, $timestart, $timeend);
+            $written = $this->enrol_holding_welcome_message(
+                $instance,
+                (int) $USER->id,
+                fn(): bool => $this->enrol_within_capacity($instance, (int) $USER->id, $timestart, $timeend)
+            );
         } else {
             $written = $this->enrol_unless_enrolled($instance, (int) $USER->id, $timestart, $timeend);
         }
@@ -304,6 +320,59 @@ class enrol_conditional_plugin extends enrol_plugin implements
     }
 
     /**
+     * Writes an enrolment and sends its welcome message only once the writer returned, with its lock released.
+     *
+     * Core sends the welcome message from inside enrol_user(), e-mail included. Under the lock that counts the places
+     * everybody else waits for that delivery, and a rush for limited places ends in refusals with places still
+     * free. Only the message of this user in this instance waits; an enrolment that fails sends none.
+     *
+     * @param stdClass $instance Enrolment instance.
+     * @param int $userid
+     * @param callable $enrol Writes the enrolment and returns whether it did.
+     * @return bool What $enrol returned.
+     */
+    protected function enrol_holding_welcome_message(stdClass $instance, int $userid, callable $enrol): bool {
+        $outer = self::$heldwelcome;
+        self::$heldwelcome = ['enrolid' => (int) $instance->id, 'userid' => $userid, 'instance' => null];
+        try {
+            $written = $enrol();
+            $welcome = self::$heldwelcome['instance'];
+        } finally {
+            self::$heldwelcome = $outer;
+        }
+        if ($welcome !== null) {
+            try {
+                \enrol_conditional\user_enrolment_callbacks::send_welcome_message($welcome, $userid);
+            } catch (\Throwable $e) {
+                // The user is enrolled by now: a message that cannot be sent does not turn that into an error.
+                debugging('The welcome message could not be sent: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            }
+        }
+        return $written;
+    }
+
+    /**
+     * Whether the welcome message of an enrolment waits until its lock is released.
+     *
+     * Asked by the after_user_enrolled callback, which serves every caller of enrol_user(): only the enrolment that
+     * enrol_holding_welcome_message() is writing waits, and it sends the message itself.
+     *
+     * @param stdClass $instance Enrolment instance.
+     * @param int $userid
+     * @return bool True when the message must not be sent now.
+     */
+    public static function hold_welcome_message(stdClass $instance, int $userid): bool {
+        if (
+            self::$heldwelcome === null || self::$heldwelcome['enrolid'] !== (int) $instance->id
+                || self::$heldwelcome['userid'] !== $userid
+        ) {
+            return false;
+        }
+        self::$heldwelcome['instance'] = $instance;
+        return true;
+    }
+
+    /**
      * Enrols a user unless they are enrolled already, deciding under a lock of this instance and user.
      *
      * The status read at the start of the request may be older than another request's enrolment of the same user,
@@ -326,6 +395,8 @@ class enrol_conditional_plugin extends enrol_plugin implements
             throw new moodle_exception('capacitybusy', 'enrol_conditional');
         }
         try {
+            // A read replica may not have the other request's row yet.
+            $DB->mark_tables_for_primary('user_enrolments');
             if ($DB->record_exists('user_enrolments', ['enrolid' => $instance->id, 'userid' => $userid])) {
                 return false;
             }
@@ -357,6 +428,8 @@ class enrol_conditional_plugin extends enrol_plugin implements
             throw new moodle_exception('capacitybusy', 'enrol_conditional');
         }
         try {
+            // A read replica may not have the last enrolments yet.
+            $DB->mark_tables_for_primary('user_enrolments');
             if ($DB->record_exists('user_enrolments', ['enrolid' => $instance->id, 'userid' => $userid])) {
                 return false;
             }
@@ -997,7 +1070,7 @@ class enrol_conditional_plugin extends enrol_plugin implements
                 $data->{self::FIELD_CONDITIONS} = \local_enrolconditions\tree::from_json($json)
                     ->for_restore($samesite)->to_json();
                 // Structure only: a tree whose types or configuration do not validate on this site is kept,
-                // and evaluates to unknown or not met, so nobody enrols until a teacher fixes it.
+                // and such a condition evaluates to unknown, so nobody enrols until a teacher fixes it.
                 $instanceid = $this->insert_instance($course, (array) $data);
             } catch (\local_enrolconditions\invalid_tree_exception $e) {
                 // Keep the invalid tree: it evaluates to unknown and blocks self enrolment until fixed, instead of
@@ -1485,6 +1558,9 @@ class enrol_conditional_plugin extends enrol_plugin implements
      * With a context, a condition that is not stored unchanged in the instance must also pass the reach check of
      * its type (the user saving may reference what it names, {@see \local_enrolconditions\tree::validate()}).
      *
+     * A stored tree that cannot be read (a restore keeps one) is accepted unchanged, so the other fields can be saved:
+     * it still refuses every enrolment.
+     *
      * @param string $json Submitted tree.
      * @param stdClass|null $instance Instance being edited, if it exists.
      * @param \context|null $context Course context of the instance; null skips the reach check.
@@ -1494,7 +1570,7 @@ class enrol_conditional_plugin extends enrol_plugin implements
         try {
             $tree = \local_enrolconditions\tree::from_json($json);
         } catch (\local_enrolconditions\invalid_tree_exception $e) {
-            return $e->getMessage();
+            return $instance && $this->is_stored_tree($json, $instance) ? null : $e->getMessage();
         }
         $allowed = [];
         $previous = null;
@@ -1725,6 +1801,9 @@ class enrol_conditional_plugin extends enrol_plugin implements
     /**
      * Whether a submitted tree is the one already stored, compared in normalised form.
      *
+     * A stored value that cannot be read is compared as text, and as what the edit form makes of that text when it
+     * posts it back: the browser sends its line ends as CRLF and the field is cleaned as PARAM_NOTAGS.
+     *
      * @param string|null $json Submitted tree.
      * @param stdClass $instance Stored instance.
      * @return bool
@@ -1734,7 +1813,8 @@ class enrol_conditional_plugin extends enrol_plugin implements
         try {
             return $this->normalise_conditions($json) === $this->normalise_conditions($stored);
         } catch (\local_enrolconditions\invalid_tree_exception $e) {
-            return (string) $json === (string) $stored;
+            $posted = fn(string $text): string => clean_param(str_replace("\r\n", "\n", $text), PARAM_NOTAGS);
+            return (string) $json === (string) $stored || $posted((string) $json) === $posted((string) $stored);
         }
     }
 

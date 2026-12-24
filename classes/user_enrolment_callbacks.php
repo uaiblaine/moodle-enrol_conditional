@@ -34,12 +34,25 @@ class user_enrolment_callbacks {
         // Send welcome message.
         if ($instance->enrol == 'conditional' && $instance->customint4 && $instance->customint4 !== ENROL_DO_NOT_SEND_EMAIL) {
             $plugin = enrol_get_plugin($instance->enrol);
-            $plugin->send_course_welcome_message_to_user(
-                instance: $instance,
-                userid: $hook->get_userid(),
-                sendoption: $instance->customint4,
-                message: $instance->customtext1,
-            );
+            if ($plugin::hold_welcome_message($instance, (int) $hook->get_userid())) {
+                return;
+            }
+            self::send_welcome_message($instance, (int) $hook->get_userid());
         }
+    }
+
+    /**
+     * Sends the welcome message of an instance to a user.
+     *
+     * @param \stdClass $instance Enrolment instance.
+     * @param int $userid
+     */
+    public static function send_welcome_message(\stdClass $instance, int $userid): void {
+        enrol_get_plugin($instance->enrol)->send_course_welcome_message_to_user(
+            instance: $instance,
+            userid: $userid,
+            sendoption: $instance->customint4,
+            message: $instance->customtext1,
+        );
     }
 }

@@ -101,6 +101,54 @@ final class enrol_user_test extends \advanced_testcase {
         return $DB->record_exists('user_enrolments', ['enrolid' => $instance->id, 'userid' => $userid]);
     }
 
+    /**
+     * A manager logged in as a student from inside the course, who is enrolled there by another method.
+     *
+     * @param \context $context Where the session was borrowed.
+     * @return \stdClass The student.
+     */
+    private function borrow_session(\context $context): \stdClass {
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $this->setAdminUser();
+        \core\session\manager::loginas($student->id, $context);
+        return $student;
+    }
+
+    /**
+     * Core refuses this door before the plugin's own rule, which the key form's test holds: the web service asks who may
+     * see the course in its category, outside the course the session was borrowed in.
+     */
+    public function test_a_session_borrowed_in_the_course_does_not_enrol(): void {
+        global $USER;
+        $instance = $this->create_instance();
+        $context = \context_course::instance($this->course->id);
+        $student = $this->borrow_session($context);
+        // The premises: the session is borrowed, and nothing else refuses this user.
+        $this->assertTrue(\core\session\manager::is_loggedinas());
+        $this->assertSame((int) $student->id, (int) $USER->id);
+        $this->assertTrue($this->plugin->can_self_enrol($instance));
+
+        $response = $this->call((int) $this->course->id, '', (int) $instance->id);
+        $this->assertTrue($response['error']);
+        $this->assertSame('coursehidden', $response['exception']->errorcode);
+        $this->assertFalse($this->enrolled($instance, (int) $student->id));
+
+        // Control: the student's own session enrols.
+        $this->setUser($student);
+        $response = $this->call((int) $this->course->id, '', (int) $instance->id);
+        $this->assertFalse($response['error']);
+        $this->assertTrue($this->enrolled($instance, (int) $student->id));
+    }
+
+    public function test_a_session_borrowed_for_the_site_enrols_as_on_cores_page(): void {
+        $instance = $this->create_instance();
+        $student = $this->borrow_session(\context_system::instance());
+        $this->assertTrue(\core\session\manager::is_loggedinas());
+        $response = $this->call((int) $this->course->id, '', (int) $instance->id);
+        $this->assertFalse($response['error']);
+        $this->assertTrue($this->enrolled($instance, (int) $student->id));
+    }
+
     public function test_wrong_key_is_refused_and_right_key_enrols(): void {
         $instance = $this->create_instance(['password' => 'rightkey']);
         $user = $this->getDataGenerator()->create_user();

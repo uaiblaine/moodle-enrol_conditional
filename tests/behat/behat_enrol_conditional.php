@@ -66,6 +66,18 @@ class behat_enrol_conditional extends behat_base {
     }
 
     /**
+     * Stores conditions that cannot be read in the conditional self enrolment method of a course, as a restore may.
+     *
+     * @Given /^the conditional enrolment method of the course "(?P<shortname_string>(?:[^"]|\\")*)" has unreadable conditions$/
+     * @param string $shortname
+     */
+    public function the_conditional_enrolment_method_of_the_course_has_unreadable_conditions(string $shortname): void {
+        global $DB;
+        $courseid = $DB->get_field('course', 'id', ['shortname' => $shortname], MUST_EXIST);
+        $DB->set_field('enrol', 'customtext2', '{"op":"xor","children":[]}', ['courseid' => $courseid, 'enrol' => 'conditional']);
+    }
+
+    /**
      * Replaces cohort idnumbers by ids in a tree.
      *
      * @param array $node
