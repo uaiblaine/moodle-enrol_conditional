@@ -9,6 +9,7 @@ All notable changes to the Conditional self enrolment plugin will be documented 
 - A restored tree that holds a number JSON cannot write back is kept as invalid, so nobody enrols, instead of being stored as "no conditions" (needs the engine's 2026122400). The cohort restriction of an old backup throws rather than store an empty tree.
 
 ### Fixed
+- The enrol page told a learner who had not completed a course "You cannot enrol yourself in this course because: You have completed the course X", the opposite of the truth. The text above the list now says that the conditions below are not met, in English and in Portuguese, on the enrol page, in the key form and in the web services.
 - The welcome message is sent after the lock that counts the places is released. Everybody else who enrolled at that moment waited for the delivery, and a rush for limited places ended in "busy" refusals with places still free. A message that cannot be sent no longer turns a written enrolment into an error.
 - An instance whose stored conditions cannot be read can be edited: the form accepts them unchanged and keeps them, and the editor no longer replaces them by an empty tree.
 - On a site with database read replicas, the count of the places and the "already enrolled" check read the primary database.
@@ -16,7 +17,7 @@ All notable changes to the Conditional self enrolment plugin will be documented 
 
 ### Changed
 - Requires `local_enrolconditions` 2026122400.
-- Version 2026122400.
+- Version 2026122401.
 - Release zips and GitHub downloads now carry `lang/pt_br`, with every other language in the
   repository: many sites install straight from GitHub. The package for the Moodle plugins
   directory stays English-only and is built apart.

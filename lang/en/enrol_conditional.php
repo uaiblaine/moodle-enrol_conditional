@@ -64,7 +64,7 @@ $string['conditions_help'] = 'What a user must meet to enrol themselves through 
 **Example**: all of these, holding "Cohort" set to "2027 interns" and "Course completed" set to "Safety basics" and marked must not be met: the 2027 interns who have not yet done the safety course can enrol.
 
 With no conditions, everybody who may enrol themselves is accepted. The conditions are checked when the user enrols, the same way on the enrol page, in the mobile app and by the method itself. The "Enrol me" link and the course listing icon are still shown to users who do not meet them, and the enrol page tells them which conditions are missing. A condition that cannot be evaluated, for example because its type was uninstalled, refuses every new enrolment until a teacher fixes it. Existing enrolments can be checked again at login, periodically, or in the background shortly after something the conditions depend on changes ("Check the conditions"); one that fails is then suspended, removed or only recorded ("When the conditions are no longer met"), and only the suspensions this method made are ever reactivated.';
-$string['conditionsnotmet'] = 'You cannot enrol yourself in this course because:';
+$string['conditionsnotmet'] = 'You cannot enrol yourself in this course because these conditions are not met:';
 $string['conditionsnotmetshort'] = 'You do not meet the conditions to enrol yourself in this course.';
 $string['confirmbulkdeleteenrolment'] = 'Are you sure you want to delete these user enrolments?';
 $string['defaultrole'] = 'Default role assignment';

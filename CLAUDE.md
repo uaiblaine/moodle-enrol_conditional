@@ -118,6 +118,8 @@ docs/                   upstream's documentation (en, pt_BR), export-ignored
   the reach check `check_access()`, with the course context and the tree stored before) on the instance form, in
   `add_instance()` and in `update_instance()` when the tree changes. Restore stores it as it comes and fails closed:
   an invalid tree is "unknown" and nobody enrols. Pinned by `tests/conditions_writers_test.php`.
+- **The sentence above the unmet conditions (`conditionsnotmet`) must say that they are not met.** Reason: a condition
+  describes what it asks for ("You have completed the course X"), and presented as a reason it says the opposite.
 - **Listing paths (`get_info_icons()`, `show_enrolme_link()`) never evaluate conditions.** Reason: core calls them
   once per course box, so a condition would cost queries per course on every listing.
 - **`enrol_conditional()` checks everything itself** (guest, instance, capability, conditions, key, capacity under a

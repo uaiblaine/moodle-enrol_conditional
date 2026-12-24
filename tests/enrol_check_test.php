@@ -129,6 +129,86 @@ final class enrol_check_test extends \advanced_testcase {
         $this->assertStringNotContainsString(get_string('enrolme', 'enrol_conditional'), $html);
     }
 
+    /**
+     * What the enrol page tells the current user about the conditions: the sentence, then each item of the list.
+     *
+     * @param \stdClass $instance
+     * @return string[]
+     */
+    protected function explanation(\stdClass $instance): array {
+        global $PAGE;
+        $PAGE->set_url(new \moodle_url('/enrol/index.php', ['id' => $this->course->id]));
+        $dom = new \DOMDocument();
+        $dom->loadHTML('<?xml encoding="utf-8"?><body>' . $this->plugin->enrol_page_hook($instance) . '</body>', LIBXML_NOERROR);
+        $xpath = new \DOMXPath($dom);
+        $texts = [];
+        // The class, since the notification that prints the text cleans data attributes away.
+        $region = '//div[@class="local_enrolconditions-failures"]';
+        foreach ($xpath->query("$region/p | $region//li") as $node) {
+            // An item with a list of its own: only its own words.
+            $texts[] = trim($node->firstChild->textContent);
+        }
+        return $texts;
+    }
+
+    /**
+     * A condition describes what it asks for ("You have completed the course X"), so the sentence above the list
+     * must say that it is not met. Presented as a reason it told the learner the opposite of the truth.
+     */
+    public function test_the_explanation_says_the_conditions_are_not_met(): void {
+        global $DB;
+        $intro = 'You cannot enrol yourself in this course because these conditions are not met:';
+        $first = $this->getDataGenerator()->create_course(['fullname' => 'First steps']);
+        $completed = ['type' => 'coursecompleted', 'config' => ['courseid' => (int) $first->id]];
+        $city = ['type' => 'profile', 'config' => ['field' => 'city', 'operator' => 'isequalto', 'value' => 'Natal']];
+        $DB->set_field('user', 'city', 'Recife', ['id' => $this->refused->id]);
+        $this->setUser($DB->get_record('user', ['id' => $this->refused->id]));
+        $cityname = get_string('city');
+
+        // One condition, and all of several.
+        $one = $this->create_instance(json_encode(['op' => 'and', 'children' => [$completed]]));
+        $this->assertSame([$intro, 'You have completed the course First steps'], $this->explanation($one));
+        $all = $this->create_instance(json_encode(['op' => 'and', 'children' => [$completed, $city]]));
+        $this->assertSame(
+            [$intro, 'You have completed the course First steps', "Your $cityname is \"Natal\""],
+            $this->explanation($all)
+        );
+
+        // Any of several: the list below says that one is enough.
+        $any = $this->create_instance(json_encode(['op' => 'or', 'children' => [$completed, $city]]));
+        $this->assertSame([
+            $intro,
+            'You must meet at least one of the following:',
+            'You have completed the course First steps',
+            "Your $cityname is \"Natal\"",
+        ], $this->explanation($any));
+
+        // A condition that must not be met says so itself: nothing is explained until the user meets it.
+        $not = $this->create_instance(json_encode(['op' => 'and', 'children' => [$completed + ['negate' => true]]]));
+        $this->assertSame([], $this->explanation($not));
+        $DB->insert_record('course_completions', (object) [
+            'userid' => $this->refused->id,
+            'course' => $first->id,
+            'timecompleted' => time(),
+        ]);
+        $this->assertSame(
+            [$intro, 'You must not meet this condition: You have completed the course First steps'],
+            $this->explanation($not)
+        );
+
+        // Control: the course is completed now, so the first instance explains nothing.
+        $this->assertSame([], $this->explanation($one));
+    }
+
+    public function test_the_explanation_says_not_met_in_portuguese_too(): void {
+        $string = [];
+        include(__DIR__ . '/../lang/pt_br/enrol_conditional.php');
+        $this->assertSame(
+            'Você não pode se inscrever neste curso porque estas condições não foram atendidas:',
+            $string['conditionsnotmet']
+        );
+    }
+
     public function test_enrol_method_checks_conditions_again(): void {
         $instance = $this->create_instance($this->allowed_tree());
         $this->setUser($this->refused);
