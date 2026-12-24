@@ -40,7 +40,7 @@ Feature: Conditional self enrolment - Self enrolment depends on the conditions
       ]}
       """
     When I am on the "C1" "Course" page logged in as "student2"
-    Then I should see "You cannot enrol yourself in this course because these conditions are not met:"
+    Then I should see "You cannot enrol yourself in this course because these conditions are not met or cannot be checked:"
     And I should see "Your City/town is \"natal\""
     And "Enrol me" "button" should not exist
 
@@ -69,7 +69,7 @@ Feature: Conditional self enrolment - Self enrolment depends on the conditions
       ]}
       """
     When I am on the "C1" "Course" page logged in as "student3"
-    Then I should see "You cannot enrol yourself in this course because these conditions are not met:"
+    Then I should see "You cannot enrol yourself in this course because these conditions are not met or cannot be checked:"
     And I should see "You must not meet this condition: You are a member of the cohort Cohort A"
     And "Enrol me" "button" should not exist
     And I log out

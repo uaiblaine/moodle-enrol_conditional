@@ -31,5 +31,5 @@ $plugin->supported = [503, 503];
 $plugin->release = '1.1.2+uai.2';
 $plugin->maturity = MATURITY_STABLE;
 $plugin->dependencies = [
-    'local_enrolconditions' => 2026122400,
+    'local_enrolconditions' => 2026122401,
 ];

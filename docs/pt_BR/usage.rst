@@ -44,7 +44,7 @@ Sem condições, qualquer pessoa que possa se autoinscrever no curso consegue se
 O que o usuário vê
 ------------------
 
-Quem cumpre as condições se inscreve como no ``enrol_self``. Quem não cumpre vê *You cannot enrol yourself in this course because these conditions are not met:* seguido das condições não cumpridas, por exemplo "You have completed the course Introdução" ou "You must meet at least one of the following:".
+Quem cumpre as condições se inscreve como no ``enrol_self``. Quem não cumpre vê *You cannot enrol yourself in this course because these conditions are not met or cannot be checked:* seguido das condições não cumpridas, por exemplo "You have completed the course Introdução" ou "You must meet at least one of the following:".
 
 .. figure:: ../img/student-cannot-enrol.png
    :alt: Quem não cumpre as condições.

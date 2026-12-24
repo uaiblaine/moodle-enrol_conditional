@@ -22,7 +22,7 @@ Requirements
 ------------
 
 - Moodle 5.3 LTS or later (`$plugin->requires` 2026100200; tested on Moodle 5.3).
-- [`local_enrolconditions`](https://github.com/uaiblaine/moodle-local_enrolconditions) version 2026122400 or later, which provides the condition engine and the `enrolcond` subplugins. Moodle does not allow subplugins in enrolment plugins, which is why the engine is a separate plugin. Its documentation: <https://moodle-by-kelsoncm.github.io/moodle-local_enrolconditions/>.
+- [`local_enrolconditions`](https://github.com/uaiblaine/moodle-local_enrolconditions) version 2026122401 or later, which provides the condition engine and the `enrolcond` subplugins. Moodle does not allow subplugins in enrolment plugins, which is why the engine is a separate plugin. Its documentation: <https://moodle-by-kelsoncm.github.io/moodle-local_enrolconditions/>.
 
 
 Installation

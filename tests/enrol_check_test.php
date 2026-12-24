@@ -157,7 +157,7 @@ final class enrol_check_test extends \advanced_testcase {
      */
     public function test_the_explanation_says_the_conditions_are_not_met(): void {
         global $DB;
-        $intro = 'You cannot enrol yourself in this course because these conditions are not met:';
+        $intro = 'You cannot enrol yourself in this course because these conditions are not met or cannot be checked:';
         $first = $this->getDataGenerator()->create_course(['fullname' => 'First steps']);
         $completed = ['type' => 'coursecompleted', 'config' => ['courseid' => (int) $first->id]];
         $city = ['type' => 'profile', 'config' => ['field' => 'city', 'operator' => 'isequalto', 'value' => 'Natal']];
@@ -200,11 +200,46 @@ final class enrol_check_test extends \advanced_testcase {
         $this->assertSame([], $this->explanation($one));
     }
 
+    /**
+     * A group that must not be met is listed by what it asks for, like every other item, and a condition nobody can
+     * check is not said to be unmet. The whole text is compared: the items were right alone and wrong under the sentence.
+     */
+    public function test_the_explanation_is_true_of_negated_groups_and_unknown_conditions(): void {
+        $intro = 'You cannot enrol yourself in this course because these conditions are not met or cannot be checked:';
+        $group = 'You must not meet a group of conditions that this course excludes.';
+        $unknown = 'A condition can no longer be checked. Contact the course teacher.';
+        $met = ['type' => 'fake', 'config' => ['userids' => [(int) $this->refused->id]]];
+        $unmet = ['type' => 'fake', 'config' => ['userids' => []]];
+        $missing = ['type' => 'missing', 'config' => []];
+        $cases = [
+            'negated group' => [
+                ['op' => 'and', 'children' => [['op' => 'or', 'negate' => true, 'children' => [$met, $unmet]]]],
+                [$intro, $group],
+            ],
+            'negated root' => [['op' => 'and', 'negate' => true, 'children' => [$met]], [$intro, $group]],
+            'negated group nobody can check' => [
+                ['op' => 'and', 'children' => [['op' => 'and', 'negate' => true, 'children' => [$met, $missing]]]],
+                [$intro, $unknown],
+            ],
+            'unknown' => [['op' => 'and', 'children' => [$missing]], [$intro, $unknown]],
+            'unmet and unknown' => [['op' => 'and', 'children' => [$unmet, $missing]], [$intro, 'Not a listed user', $unknown]],
+            // Control: the user does not meet the negated group, so nothing is explained.
+            'negated group not met' => [
+                ['op' => 'and', 'children' => [['op' => 'and', 'negate' => true, 'children' => [$met, $unmet]]]],
+                [],
+            ],
+        ];
+        $this->setUser($this->refused);
+        $expected = array_map(fn(array $case): array => $case[1], $cases);
+        $actual = array_map(fn(array $case): array => $this->explanation($this->create_instance(json_encode($case[0]))), $cases);
+        $this->assertSame($expected, $actual);
+    }
+
     public function test_the_explanation_says_not_met_in_portuguese_too(): void {
         $string = [];
         include(__DIR__ . '/../lang/pt_br/enrol_conditional.php');
         $this->assertSame(
-            'Você não pode se inscrever neste curso porque estas condições não foram atendidas:',
+            'Você não pode se inscrever neste curso porque estas condições não foram atendidas ou não podem ser verificadas:',
             $string['conditionsnotmet']
         );
     }
@@ -277,6 +312,14 @@ final class enrol_check_test extends \advanced_testcase {
         $status = $this->plugin->can_self_enrol($instance);
         $this->assertIsString($status);
         $this->assertStringContainsString(get_string('failureunknown', 'local_enrolconditions'), $status);
+
+        // The enrolment itself refuses with one sentence, which does not say that the user fails the condition.
+        try {
+            $this->plugin->enrol_conditional($instance, (object) []);
+            $this->fail('A condition that cannot be checked must refuse.');
+        } catch (\moodle_exception $e) {
+            $this->assertStringContainsString('its conditions are not met or cannot be checked.', $e->getMessage());
+        }
     }
 
     public function test_unknown_type_or_met_branch_allows(): void {
